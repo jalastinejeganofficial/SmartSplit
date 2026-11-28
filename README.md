@@ -1,105 +1,127 @@
-# SmartSplit MCP 🎵🤖
+# SmartSplit MCP 2.0 🎵🤖
 
-> **Model Context Protocol (MCP) Server for Acoustic Music Analysis, Heuristic Instrument Detection, and High-Fidelity Vocal & Stem Separation.**
+> **Model Context Protocol (MCP) Server for Music Intelligence, Sound Surgery, AI Reverse Engineering, Practice Studio, Self-Repair, and Natural Language Audio Remixing.**
 
-🌐 **Live Interactive Website & Multi-Stem Studio:** [https://jalastinejeganofficial.github.io/SmartSplit/](https://jalastinejeganofficial.github.io/SmartSplit/)  
+🌐 **Live Interactive Studio & Website:** [https://jalastinejeganofficial.github.io/SmartSplit/](https://jalastinejeganofficial.github.io/SmartSplit/)  
 📦 **GitHub Repository:** [https://github.com/jalastinejeganofficial/SmartSplit.git](https://github.com/jalastinejeganofficial/SmartSplit.git)
 
-SmartSplit MCP brings acoustic music inspection and source separation capabilities directly to any LLM or AI agent (Claude Desktop, Cursor, Antigravity, Cline, Roo Code, ChatGPT Desktop).
-
-With SmartSplit, an AI agent can listen to any song (MP3, WAV, FLAC, M4A, OGG), inspect its acoustic staging, analyze what instruments are present in the mix using spectral heuristics, assess vocal separation difficulty, and isolate or remove vocals and instruments using stereo-aware DSP and deep learning (Facebook Demucs).
-
----
-
-## ⚡ Key Capabilities
-
-1. **Acoustic Music Analysis (`analyze_music`)**:
-   - In-depth acoustic inspection of any audio track.
-   - Computes stereo width, phantom center localization, RMS, dynamic range, and estimated tempo (BPM).
-   - Frequency band decomposition: Sub-Bass, Bass, Low-Mid, High-Mid, Treble, and Air.
-   - Calculates a **Vocal Separation Difficulty Tier** (`Easy`, `Moderate`, `Challenging`) with confidence assessment and estimated attenuation range.
-
-2. **Acoustic Instrument Detection (`detect_instruments`)**:
-   - Detects active instruments in the mix using calibrated spectral heuristics:
-     - 🎤 **Vocals** (Lead & Backing formants, phantom center localization)
-     - 🥁 **Drums & Percussion** (Kick, snare transients, rhythmic pulse)
-     - 🎸 **Bass** (Low-end fundamental energy, 30-250 Hz)
-     - 🎹 **Guitars / Keyboards / Synths** (Mid-range harmonic chords & stereo spread)
-     - 🪙 **Cymbals & Shimmer Air** (High-frequency sparkle > 8kHz)
-   - Every instrument report includes `heuristic_score`, mix placement, frequency band, and acoustic caveats regarding polyphonic frequency overlap.
-
-3. **Stereo-Aware Vocal Removal (`remove_vocals`)**:
-   - Extracts an **Instrumental Backing Track** and isolated **Vocals Stem**.
-   - **Stereo DSP Mode (`quality='fast'`)**:
-     - **Stereo-Aware Center-Channel Panning Cancellation**: Identifies in-phase, equal-amplitude components (100 Hz to 12 kHz).
-     - **Percussive Transient Protection**: Detects percussive attack onsets (spectral flux) and relaxes center suppression, preserving centered kick drum punch and snare snap from being hollowed out.
-     - **Stereo Side De-Reverberation**: Mutes stereo vocal reverb reflections in the side channel $(L - R)$.
-     - **Sub-Bass Preservation**: Preserves low-frequency rhythm fundamentals (< 100 Hz).
-     - **Linear Reconstruction Property**: Strictly maintains sample-accurate linear reconstruction with shared master scaling:
-       $$\text{Original}(t) \cdot \text{scale} = \text{Instrumental}(t) + \text{Vocal}(t)$$
-     - Executes in **< 2 seconds** on CPU with zero model downloads.
-   - **Deep Neural Mode (`quality='demucs'`)**:
-     - Facebook Demucs (`htdemucs`) deep neural network trained on MUSDB18-HQ for complex polyphonic separation.
-
-4. **Targeted Instrument Isolation (`isolate_instrument`)**:
-   - Isolate specific musical elements on demand:
-     - `vocals`: Isolated lead vocal stem.
-     - `instrumental`: Backing track without center vocals.
-     - `bass`: Low-frequency fundamental band (<200 Hz via DSP) or Demucs neural bass stem.
-     - `drums`: HPSS percussive transient extraction (DSP) or Demucs drum stem.
-     - `other`: Stereo melodic harmony (keys, guitars, synths).
-
-5. **Multi-Stem Separation (`separate_stems`)**:
-   - Supports 2-stem (`vocals`, `instrumental`) and 4-stem (`vocals`, `drums`, `bass`, `other`) separation.
-   - Fast mode provides instant 4-way spectral decomposition; high mode runs Demucs 4-source neural separation.
+SmartSplit 2.0 transforms AI coding agents and LLMs (Claude Desktop, Cursor, Antigravity, Cline, Roo Code, ChatGPT Desktop) into a **Music Intelligence Studio**:
+$$\text{Listen} \;\longrightarrow\; \text{Understand} \;\longrightarrow\; \text{Separate} \;\longrightarrow\; \text{Repair} \;\longrightarrow\; \text{Remix}$$
 
 ---
 
-## 🛡️ Enterprise Security & Sandboxing
+## 🌟 The 10 Flagship Innovations
 
-SmartSplit MCP is engineered with strict security boundaries to prevent path traversal, resource exhaustion, and unauthorized file access:
-- **Path Canonicalization & Traversal Prevention**: Resolves symlinks and canonicalizes paths with `Path.resolve()`; rejects directory traversal (`..`).
-- **Directory Sandboxing**: Optional `SMARTSPLIT_ALLOWED_DIRS` environment variable to restrict audio access to specific folders.
-- **Restricted System Roots**: Explicitly blocks access to sensitive system directories (e.g. `C:\Windows`, `/etc`, `/sys`, `/proc`).
-- **File Extension Whitelist**: Only processes validated audio formats: `.mp3`, `.wav`, `.flac`, `.ogg`, `.m4a`, `.aac`, `.aiff`, `.wma`.
-- **Resource Limits**: Enforces a maximum file size cap (default: 250 MB) and maximum duration limit (default: 30 minutes) to avoid host resource starvation.
+### 1. 🔬 Innovation 1 — Sound Surgery
+- **Select sounds directly from the waveform & spectrogram:** Instead of merely asking for coarse stems, paint or define an exact time-frequency bounding box:
+  $$\text{Target} = [t_{\text{start}}, t_{\text{end}}] \times [f_{\text{low}}, f_{\text{high}}]$$
+- **"Remove only this sound, keep everything else":** Applies 2D Hann-tapered surgical masks in the STFT domain with phase preservation and zero edge-clicks.
+- **Isolate Mode:** Retains only the painted acoustic region while silencing the background.
+
+### 2. 🎼 Innovation 2 — AI Music Reverse Engineer
+- **Deconstructs song arrangements:** Analyzes the full audio timeline and generates an arrangement report:
+  - `0:00` Ambient intro
+  - `0:08` Melodic piano chords enter
+  - `0:17` Lead vocal begins (center phantom channel)
+  - `0:32` Rhythm section drops (kick + snare transient flux)
+  - `1:05` Chorus drops with wide stereo expansion
+- **Music Learning & Production Explanations:** Answers questions like *"Why does this chorus sound bigger than the verse?"* by quantifying differentials in RMS loudness (+dB), stereo field expansion (%), high-frequency sparkle, sub-bass weight, and percussive transient density.
+
+### 3. 🎸 Innovation 3 — Instrument Time Machine (Practice Studio)
+- **Practice & Learn Any Instrument:** Upload a song, select an instrument (`bass`, `drums`, `guitar`, `vocals`), and pick a section (e.g. Chorus `0:42–0:56`).
+- **Phase-Vocoder Time Stretching:** Slows down playback to `0.5x`, `0.75x`, or `0.85x` tempo **without shifting musical pitch**.
+- **Generates 4 Practice Tracks:**
+  1. `Isolated Solo Stem (1.0x)`
+  2. `Minus-One Play-Along Backing Track (1.0x)` (karaoke/practice track)
+  3. `Slowed Isolated Stem (e.g. 0.80x)`
+  4. `Slowed Backing Track (e.g. 0.80x)`
+- **Acoustic Note Tracking:** Detects fundamental pitch sequences (e.g. E2, A2, D3) and provides practice tips.
+
+### 4. 🔍 Innovation 4 — Sound Fingerprint Search
+- **Find recurring sounds across a track:** Extracts a normalized 2D spectral embedding from a reference time window and performs cross-correlation across the entire song.
+- Identifies recurring vocal hooks, repeated synth riffs, identical drum fills, or sample motifs with timestamps and similarity scores.
+- **Batch Removal (`remove_recurring_sound`):** Automatically locates every repeated instance and surgically suppresses it across the whole song.
+
+### 5. 🩹 Innovation 5 — AI Separation Repair & Self-Evaluation
+- **Objective Quality Scoring:** Evaluates output stems before export:
+  - `residual_bleed_score` (0.0 to 10.0, cross-stem correlation)
+  - `preservation_fidelity_score` (0.0 to 10.0, lack of hollow voids)
+  - `artifact_risk_level` (`Low`, `Moderate`, `Elevated`)
+- **Adaptive Self-Repair:** Automatically applies adaptive Wiener spectral polish and anti-rumble filters to suppress remaining leakage without touching transient punch.
+
+### 6. 🎛️ Innovation 6 — The "What If?" Music Remixer
+- **Creative Mix Modifications via DSP:**
+  - *"Make the drums 3 dB louder."*
+  - *"Lower the bass by 4 dB."*
+  - *"Make the instrumental 35% wider in stereo."*
+  - *"Dry up vocal reverb."*
+  - *"Retime song to 90% speed without pitch change."*
+- Recombines stems with master limiter normalization into a pristine remixed audio file.
+
+### 7. ⚡ Innovation 7 — SmartSplit Live Streaming Telemetry
+- **Real-Time Audio Chunk Intelligence:** Simulates low-latency streaming audio processing (0.5s–2.0s buffer chunks).
+- Tracks instantaneous RMS (dBFS), stereo width, transient activity, and fires real-time triggers:
+  - *Vocal Voice Active*
+  - *Drop / Heavy Beat Impact*
+  - *Dynamic Buildup / Energy Crescendo*
+
+### 8. 🤖 Innovation 8 — Natural Language Audio Workflow Agent
+- **Unified Autonomous Audio Agent:** Translates complex natural-language requests into multi-step pipelines:
+  > *"I want to practice singing: remove lead vocals, lower drums by 3dB, slow to 80%, and loop the chorus."*
+- Automatically chains: Reverse Engineer $\rightarrow$ Slice Chorus $\rightarrow$ Stem Separation $\rightarrow$ Time Stretch $\rightarrow$ Export Practice Bundle.
+
+### 9. 🗺️ Innovation 9 — Separation Confidence Map
+- **Transparent Segment-by-Segment Reliability:** Evaluates separation difficulty across time windows:
+  - `Intro (0:00–0:15)`: High confidence (low overlap)
+  - `Verse (0:15–0:45)`: High confidence (center lead vocal, dry backing)
+  - `Chorus (0:45–1:15)`: Moderate/Low confidence (dense polyphonic layering, wide backing vocals, heavy reverb)
+- Highlights specific acoustic challenges rather than presenting a false single percentage.
+
+### 10. 🎪 Innovation 10 — Model Playground & AB Comparison
+- **Side-by-Side Model Benchmarking:** Benchmarks separation models on a representative slice:
+  - **Model A (Fast Stereo DSP):** ~0.2s CPU, instant drafting.
+  - **Model B (Transient-Protected DSP):** ~0.3s CPU, high attenuation with protected kick/snare punch.
+  - **Model C (Facebook Demucs Neural Network):** Deep learned source separation for polyphonic mixes.
+- Delivers a comparative scorecard with synchronized stem outputs.
 
 ---
 
-## 🛠️ Architecture & Acoustic Design
+## 🛠️ Architecture: The Intelligence Studio Pipeline
 
 ```
-                          ┌─────────────────────────────┐
-                          │       Audio Input File      │
-                          │   (MP3, WAV, FLAC, M4A)     │
-                          └──────────────┬──────────────┘
-                                         │
-                                [Security Sandbox]
-                         (Path, Size, Format Validation)
-                                         │
-                 ┌───────────────────────┴───────────────────────┐
-                 ▼                                               ▼
-   ┌───────────────────────────┐                   ┌───────────────────────────┐
-   │    MusicAnalyzer Engine   │                   │    StemSeparator Engine   │
-   │  - FFT Frequency Spectrum │                   │  - Fast Stereo-Aware DSP  │
-   │  - Mid/Side Energy Ratio  │                   │    - Center Cancellation  │
-   │  - Transient Flux & BPM   │                   │    - Transient Protection │
-   │  - Heuristic Scoring      │                   │    - Unified Normalization│
-   │  - Difficulty Tiers       │                   │  - Deep Neural Demucs     │
-   └─────────────┬─────────────┘                   └─────────────┬─────────────┘
-                 │                                               │
-                 ▼                                               ▼
-       Acoustic Report &                               Separated Audio Stems
-     Heuristic Instrument Scores                      (Vocals, Inst, Drums, Bass)
+                                ┌─────────────────────────────┐
+                                │       Audio Input File      │
+                                │   (MP3, WAV, FLAC, M4A)     │
+                                └──────────────┬──────────────┘
+                                               │
+                                      [Security Sandbox]
+                               (Path, Format & Size Validation)
+                                               │
+                 ┌─────────────────────────────┼─────────────────────────────┐
+                 ▼                             ▼                             ▼
+   ┌───────────────────────────┐ ┌───────────────────────────┐ ┌───────────────────────────┐
+   │    Music Reverse Eng.     │ │    Stem Separation Engine │ │     Sound Surgery Engine    │
+   │  - Arrangement Timeline   │ │  - Fast Transient DSP     │ │  - Time-Freq Bounding Box   │
+   │  - Section Classification │ │  - Deep Neural Demucs     │ │  - Fingerprint Search & Rep │
+   │  - Why Chorus Sounds Big  │ │  - Unified Normalization  │ │  - 2D Hann Edge Smoothing   │
+   │  - Confidence Map         │ │  - AI Self-Repair Polish  │ │  - Recurring Motif Removal  │
+   └─────────────┬─────────────┘ └─────────────┬─────────────┘ └─────────────┬─────────────┘
+                 │                             │                             │
+                 └─────────────────────────────┼─────────────────────────────┘
+                                               │
+                                               ▼
+                                 ┌───────────────────────────┐
+                                 │   Practice & Remix Studio │
+                                 │  - Phase Vocoder Time     │
+                                 │  - Minus-One Backing      │
+                                 │  - Parametric 'What If?'  │
+                                 │  - Autonomous NLP Agent   │
+                                 └───────────────────────────┘
 ```
 
 ---
 
-## 📦 Installation
-
-### Prerequisites
-- Python 3.10 or higher
-- FFmpeg (recommended for decoding proprietary audio codecs)
+## 📦 Installation & Setup
 
 ### Install via pip
 ```bash
@@ -111,16 +133,7 @@ cd SmartSplit
 pip install -e .
 ```
 
-Or install dependencies directly:
-```bash
-pip install -r requirements.txt
-```
-
----
-
-## 🔌 Connecting SmartSplit to AI Agents
-
-### 1. Cursor (`.cursor/mcp.json`)
+### Configure in Cursor (`.cursor/mcp.json`)
 ```json
 {
   "mcpServers": {
@@ -135,11 +148,7 @@ pip install -r requirements.txt
 }
 ```
 
-### 2. Claude Desktop
-Add this to your `claude_desktop_config.json`:
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-
+### Configure in Claude Desktop (`claude_desktop_config.json`)
 ```json
 {
   "mcpServers": {
@@ -154,77 +163,61 @@ Add this to your `claude_desktop_config.json`:
 }
 ```
 
-### 3. Antigravity IDE / Antigravity CLI
-Add to `mcp_servers.json`:
-```json
-{
-  "smartsplit": {
-    "command": "python",
-    "args": ["-m", "smartsplit.server"],
-    "env": {
-      "PYTHONPATH": "c:/SmartSplit"
-    }
-  }
-}
-```
+---
+
+## 🚀 Available MCP Tools Reference
+
+| MCP Tool | Innovation | Purpose |
+|---|---|---|
+| `analyze_music` | Baseline | Acoustic inspection, tempo, dynamic range, frequency balance |
+| `detect_instruments` | Baseline | Heuristic presence scores for Vocals, Drums, Bass, Keys, Cymbals |
+| `remove_vocals` | Baseline | Fast DSP or Demucs vocal removal and karaoke backing stem |
+| `isolate_instrument` | Baseline | Isolate bass, drums, vocals, or accompaniment |
+| `separate_stems` | Baseline | 2-stem or 4-stem high-fidelity separation |
+| `sound_surgery` | **Inn. 1** | Surgically suppress or isolate sound from time & freq bounds |
+| `reverse_engineer_song` | **Inn. 2** | Full arrangement timeline and instrument entrance milestones |
+| `explain_mix_contrast` | **Inn. 2** | Explains why section B sounds bigger/louder/wider than section A |
+| `practice_instrument_loop` | **Inn. 3** | Practice bundle: solo stem, minus-one backing, and slowed tempo |
+| `find_sound_fingerprint` | **Inn. 4** | Spectral cross-correlation to find recurring riffs or sound motifs |
+| `remove_recurring_sound` | **Inn. 1 & 4** | Batch-suppresses all recurring sound instances across the song |
+| `repair_and_evaluate_stems`| **Inn. 5** | Objective bleed/fidelity scoring + adaptive Wiener self-repair |
+| `remix_what_if` | **Inn. 6** | Creative stem gains (dB), stereo widening, de-reverb, and tempo |
+| `analyze_live_stream` | **Inn. 7** | Streaming audio chunk telemetry with vocal & drop triggers |
+| `natural_language_workflow`| **Inn. 8** | Autonomous end-to-end audio agent executing natural-language goals |
+| `get_separation_confidence_map` | **Inn. 9** | Time-varying separation confidence map across all song sections |
+| `compare_separation_models`| **Inn. 10** | Model Playground comparative scorecard (Fast DSP vs Demucs) |
 
 ---
 
-## 🚀 Available MCP Tools & Parameters
+## 💬 Example Agent Prompts
 
-### 1. `analyze_music`
-Performs acoustic inspection and reverse-engineers the audio mix using spectral heuristics.
-- **Parameters**:
-  - `audio_path` (string, required): Path to the audio file.
-  - `sample_limit_seconds` (number, optional, default: 60.0): Duration of audio to inspect.
-
-### 2. `detect_instruments`
-Instrument presence detector using acoustic heuristics.
-- **Parameters**:
-  - `audio_path` (string, required): Path to the audio file.
-
-### 3. `remove_vocals`
-Separates lead vocals and instrumental backing track.
-- **Parameters**:
-  - `audio_path` (string, required): Source audio file path.
-  - `quality` (string, optional, default: `"fast"`): `"fast"` (stereo DSP) or `"demucs"` / `"high"` (neural model).
-  - `high_attenuation` (boolean, optional, default: `True`): Side-channel de-reverberation.
-  - `output_dir` (string, optional): Directory to save separated WAV stems.
-
-### 4. `isolate_instrument`
-Isolates a single requested instrument from the mix.
-- **Parameters**:
-  - `audio_path` (string, required): Path to the audio file.
-  - `instrument` (string, optional, default: `"vocals"`): `"vocals"`, `"instrumental"`, `"drums"`, `"bass"`, or `"other"`.
-  - `quality` (string, optional, default: `"fast"`): `"fast"` (DSP) or `"high"` (Demucs).
-  - `output_dir` (string, optional).
-
-### 5. `separate_stems`
-Splits audio into 2 or 4 stems.
-- **Parameters**:
-  - `audio_path` (string, required): Source audio file path.
-  - `stems` (integer, optional, default: `2`): `2` (vocals + instrumental) or `4` (vocals + drums + bass + other).
-  - `quality` (string, optional, default: `"fast"`).
-  - `output_dir` (string, optional).
-
-### 6. `get_audio_info`
-Instant metadata check (duration, sample rate, peak dBFS, RMS dBFS, dynamic range).
-- **Parameters**:
-  - `audio_path` (string, required): Path to the audio file.
+- **Sound Surgery:**
+  > *"Surgically remove the high-pitched beep between 2.1s and 3.4s (3000Hz to 8000Hz) from `track.wav`."*
+- **Reverse Engineering:**
+  > *"Analyze the arrangement of `song.mp3` and tell me why the chorus sounds bigger than the verse."*
+- **Practice Studio:**
+  > *"I want to practice the bassline from the chorus of `song.mp3` at 80% speed."*
+- **Sound Fingerprint Search:**
+  > *"Find where the synth hook at 0:12–0:16 repeats in the rest of `song.mp3` and remove all instances."*
+- **The 'What If?' Remixer:**
+  > *"Make the drums 2 dB louder, reduce the bass, and widen the instrumental stereo image."*
+- **Natural Language Agent:**
+  > *"I want to practice singing: remove lead vocals, lower drums by 3dB, slow to 80%, and loop the chorus."*
 
 ---
 
-## 🧪 Verification & Testing
+## 🧪 Comprehensive Verification
 
-SmartSplit includes a self-contained synthetic test suite that requires zero external music files:
+SmartSplit includes fully self-contained test suites using deterministic synthetic audio generators:
 
 ```bash
-# Run comprehensive verification of all 10 problem fixes
+# Run all 10 Innovations verification suite
+python tests/test_innovations_suite.py
+
+# Run all 10 architectural problem verification suite
 python tests/test_problems_verification.py
 
-# Run individual component suites
-python tests/test_analyzer.py
-python tests/test_separator.py
+# Run end-to-end MCP tool suite verification
 python tests/test_mcp_server.py
 ```
 
@@ -232,4 +225,4 @@ python tests/test_mcp_server.py
 
 ## 📄 License
 
-MIT License. Free for commercial and personal open-source use.
+MIT License. Free for commercial and open-source use.

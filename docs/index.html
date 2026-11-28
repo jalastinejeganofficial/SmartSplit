@@ -65,6 +65,7 @@
       <!-- Desktop Navigation Links -->
       <div class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
         <a href="#features" class="hover:text-white transition-colors">Features</a>
+        <a href="#innovations" class="hover:text-white transition-colors">10 Innovations</a>
         <a href="#mixer" class="hover:text-white transition-colors">Live Mixer</a>
         <a href="#acoustic" class="hover:text-white transition-colors">Acoustics</a>
         <a href="#tools" class="hover:text-white transition-colors">MCP Tools</a>
@@ -597,6 +598,123 @@
 
       </div>
 
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- 4.5. THE 10 INNOVATIONS — SMARTSPLIT INTELLIGENCE STUDIO                  -->
+    <!-- ========================================================================= -->
+    <section id="innovations" class="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28 border-t border-white/5">
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <span class="badge-pill mb-3">Intelligence Studio 2.0</span>
+        <h2 class="text-3xl sm:text-5xl font-bold tracking-tight mb-4">
+          The 10 Studio Innovations
+        </h2>
+        <p class="text-slate-400 text-base sm:text-lg">
+          Listen · Understand · Separate · Repair · Remix. Beyond basic stem conversion into an autonomous music understanding engine.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- 1. Sound Surgery -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-purple-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center font-bold mb-4">01</div>
+            <h3 class="text-lg font-bold text-white mb-2">Sound Surgery</h3>
+            <p class="text-sm text-slate-400">Select any sound directly from the spectrogram [t_start, t_end] x [f_low, f_high] and surgically carve it out or isolate it with 2D Hann taper smoothing.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-purple-300 font-mono">sound_surgery()</div>
+        </div>
+
+        <!-- 2. AI Music Reverse Engineer -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-indigo-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center font-bold mb-4">02</div>
+            <h3 class="text-lg font-bold text-white mb-2">AI Reverse Engineer</h3>
+            <p class="text-sm text-slate-400">Deconstructs song arrangements: tracks piano entries, drum drops, vocal arrival, and answers why the chorus sounds bigger than the verse.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-indigo-300 font-mono">reverse_engineer_song()</div>
+        </div>
+
+        <!-- 3. Instrument Time Machine -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-emerald-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold mb-4">03</div>
+            <h3 class="text-lg font-bold text-white mb-2">Instrument Time Machine</h3>
+            <p class="text-sm text-slate-400">Practice studio generating solo stem, play-along backing (minus-one), and pitch-preserved slowdown (0.5x, 0.75x, 0.85x) with note detection.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-emerald-300 font-mono">practice_instrument_loop()</div>
+        </div>
+
+        <!-- 4. Sound Fingerprint Search -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-cyan-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center font-bold mb-4">04</div>
+            <h3 class="text-lg font-bold text-white mb-2">Sound Fingerprint Search</h3>
+            <p class="text-sm text-slate-400">Extracts acoustic fingerprints and cross-correlates across the whole track to find and batch-suppress recurring riffs, motifs, or samples.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-cyan-300 font-mono">find_sound_fingerprint()</div>
+        </div>
+
+        <!-- 5. AI Separation Repair -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-pink-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-pink-500/10 text-pink-400 flex items-center justify-center font-bold mb-4">05</div>
+            <h3 class="text-lg font-bold text-white mb-2">AI Separation Repair</h3>
+            <p class="text-sm text-slate-400">Evaluates stems for bleed leakage, distortion, and hollow voids. Applies adaptive Wiener spectral polishing to output clean stems.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-pink-300 font-mono">repair_and_evaluate_stems()</div>
+        </div>
+
+        <!-- 6. What If Remixer -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-amber-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold mb-4">06</div>
+            <h3 class="text-lg font-bold text-white mb-2">The "What If?" Remixer</h3>
+            <p class="text-sm text-slate-400">Parametric stem remixer: adjust drum gains in dB, softer bass, stereo widening, vocal de-reverberation, and tempo retiming.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-amber-300 font-mono">remix_what_if()</div>
+        </div>
+
+        <!-- 7. SmartSplit Live -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-blue-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center font-bold mb-4">07</div>
+            <h3 class="text-lg font-bold text-white mb-2">SmartSplit Live</h3>
+            <p class="text-sm text-slate-400">Real-time streaming audio chunk intelligence detecting vocal entrances, dynamic beat drops, and energy crescendos in low-latency buffers.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-blue-300 font-mono">analyze_live_stream()</div>
+        </div>
+
+        <!-- 8. Natural Language Agent -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-violet-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-violet-500/10 text-violet-400 flex items-center justify-center font-bold mb-4">08</div>
+            <h3 class="text-lg font-bold text-white mb-2">Natural Language Agent</h3>
+            <p class="text-sm text-slate-400">Autonomous workflow agent translating user goals into full multi-step chains (e.g. 'remove vocals, lower drums 3dB, slow to 80%, loop chorus').</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-violet-300 font-mono">natural_language_workflow()</div>
+        </div>
+
+        <!-- 9. Separation Confidence Map -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-teal-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-400 flex items-center justify-center font-bold mb-4">09</div>
+            <h3 class="text-lg font-bold text-white mb-2">Confidence Map</h3>
+            <p class="text-sm text-slate-400">Time-varying separation confidence map explaining why specific sections (dense chorus vs dry verse) have different bleed risks.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-teal-300 font-mono">get_separation_confidence_map()</div>
+        </div>
+
+        <!-- 10. Model Playground -->
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between border border-white/5 hover:border-orange-500/30 transition-all">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-orange-500/10 text-orange-400 flex items-center justify-center font-bold mb-4">10</div>
+            <h3 class="text-lg font-bold text-white mb-2">Model Playground</h3>
+            <p class="text-sm text-slate-400">Side-by-side comparative benchmarking comparing Fast DSP vs Transient-Protected DSP vs Demucs with synchronized stem previews.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/5 text-xs text-orange-300 font-mono">compare_separation_models()</div>
+        </div>
+      </div>
     </section>
 
     <!-- ========================================================================= -->
