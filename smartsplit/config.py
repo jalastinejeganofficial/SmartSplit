@@ -1,9 +1,14 @@
 """
 Configuration settings for SmartSplit MCP server.
+Includes path sandboxing, resource limits, and audio DSP parameters.
 """
 
 import os
+import sys
 from pathlib import Path
+
+# Fix OpenMP runtime initialization conflict on Windows
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
 # Base Paths
 DEFAULT_OUTPUT_DIR = Path(os.environ.get("SMARTSPLIT_OUTPUT_DIR", Path.home() / ".smartsplit" / "output"))
@@ -12,6 +17,26 @@ DEFAULT_CACHE_DIR = Path(os.environ.get("SMARTSPLIT_CACHE_DIR", Path.home() / ".
 # Ensure base directories exist
 DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 DEFAULT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+# Security and Resource Limits
+MAX_AUDIO_SIZE_BYTES = int(os.environ.get("SMARTSPLIT_MAX_FILE_SIZE", 250 * 1024 * 1024)) # 250 MB
+MAX_AUDIO_DURATION_SECONDS = int(os.environ.get("SMARTSPLIT_MAX_DURATION", 1800)) # 30 mins
+ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".aiff", ".wma"}
+
+# Restricted system directories that should never be accessed by MCP
+DISALLOWED_SYSTEM_ROOTS = [
+    "c:\\windows",
+    "c:\\program files",
+    "c:\\program files (x86)",
+    "c:\\recovery",
+    "/etc",
+    "/sys",
+    "/proc",
+    "/var",
+    "/bin",
+    "/sbin",
+    "/usr/bin"
+]
 
 # Audio Processing Settings
 TARGET_SAMPLE_RATE = 44100

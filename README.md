@@ -1,57 +1,72 @@
 # SmartSplit MCP 🎵🤖
 
-> **Model Context Protocol (MCP) Server for Acoustic Music Analysis, Instrument Detection, and Studio-Grade Vocal & Stem Separation.**
+> **Model Context Protocol (MCP) Server for Acoustic Music Analysis, Heuristic Instrument Detection, and High-Fidelity Vocal & Stem Separation.**
 
 🌐 **Live Interactive Website & Multi-Stem Studio:** [https://jalastinejeganofficial.github.io/SmartSplit/](https://jalastinejeganofficial.github.io/SmartSplit/)  
 📦 **GitHub Repository:** [https://github.com/jalastinejeganofficial/SmartSplit.git](https://github.com/jalastinejeganofficial/SmartSplit.git)
 
-SmartSplit MCP brings state-of-the-art music reverse-engineering and source separation capabilities directly to any LLM or AI agent (Claude Desktop, Cursor, Antigravity, Cline, Roo Code, ChatGPT Desktop).
+SmartSplit MCP brings acoustic music inspection and source separation capabilities directly to any LLM or AI agent (Claude Desktop, Cursor, Antigravity, Cline, Roo Code, ChatGPT Desktop).
 
-With SmartSplit, an AI agent can listen to any song (MP3, WAV, FLAC, M4A, OGG), reverse-engineer the mix, tell the user exactly what instruments are playing, and isolate or remove vocals and instruments on demand.
+With SmartSplit, an AI agent can listen to any song (MP3, WAV, FLAC, M4A, OGG), inspect its acoustic staging, analyze what instruments are present in the mix using spectral heuristics, assess vocal separation difficulty, and isolate or remove vocals and instruments using stereo-aware DSP and deep learning (Facebook Demucs).
 
 ---
 
 ## ⚡ Key Capabilities
 
 1. **Acoustic Music Analysis (`analyze_music`)**:
-   - Deep acoustic inspection of any audio track.
-   - Computes stereo width, center phantom localization, RMS, dynamic range, and estimated tempo (BPM).
+   - In-depth acoustic inspection of any audio track.
+   - Computes stereo width, phantom center localization, RMS, dynamic range, and estimated tempo (BPM).
    - Frequency band decomposition: Sub-Bass, Bass, Low-Mid, High-Mid, Treble, and Air.
-   - Calculates a **Vocal Removability Score** (0-100%) and recommends the optimal separation algorithm.
+   - Calculates a **Vocal Separation Difficulty Tier** (`Easy`, `Moderate`, `Challenging`) with confidence assessment and estimated attenuation range.
 
-2. **Instrument Detection (`detect_instruments`)**:
-   - Classifies active instruments in the mix with confidence scores (0-100%):
+2. **Acoustic Instrument Detection (`detect_instruments`)**:
+   - Detects active instruments in the mix using calibrated spectral heuristics:
      - 🎤 **Vocals** (Lead & Backing formants, phantom center localization)
-     - 🥁 **Drums & Percussion** (Kick, snare transients, rhythmic beat pulse)
-     - 🎸 **Bass** (Sub-bass rumble, 40-220 Hz low-end fundamental)
+     - 🥁 **Drums & Percussion** (Kick, snare transients, rhythmic pulse)
+     - 🎸 **Bass** (Low-end fundamental energy, 30-250 Hz)
      - 🎹 **Guitars / Keyboards / Synths** (Mid-range harmonic chords & stereo spread)
      - 🪙 **Cymbals & Shimmer Air** (High-frequency sparkle > 8kHz)
+   - Every instrument report includes `heuristic_score`, mix placement, frequency band, and acoustic caveats regarding polyphonic frequency overlap.
 
-3. **Instant Zero-Bleed Vocal Removal (`remove_vocals`)**:
-   - Extracts a pristine **Instrumental Backing Track** and isolated **Vocals Stem** with **guaranteed 0.00% vocal bleed**.
-   - **Zero-Bleed DSP Engine**:
-     - **Full-Spectrum Vocal Band**: Covers 90 Hz to 15,000 Hz, removing not just fundamentals and formants, but all high-frequency sibilants ('s', 't', 'ch', breath).
-     - **Stereo Side-Channel De-Reverberation**: Mutes stereo vocal reverb tails, room reflections, and stereo chorus from the side channel $(L - R)$ that traditional center-cancellation left behind.
-     - **Non-Linear Hard Gating**: Drives center-panned vocal bins to pure $0.000000$ ($> 90\text{ dB}$ attenuation).
-     - Executes in **< 3 seconds** on standard CPU with zero model downloads!
-   - **Deep Neural Mode**: Facebook Demucs (`htdemucs`) deep learning architecture with automated post-processing residual scrubbers.
+3. **Stereo-Aware Vocal Removal (`remove_vocals`)**:
+   - Extracts an **Instrumental Backing Track** and isolated **Vocals Stem**.
+   - **Stereo DSP Mode (`quality='fast'`)**:
+     - **Stereo-Aware Center-Channel Panning Cancellation**: Identifies in-phase, equal-amplitude components (100 Hz to 12 kHz).
+     - **Percussive Transient Protection**: Detects percussive attack onsets (spectral flux) and relaxes center suppression, preserving centered kick drum punch and snare snap from being hollowed out.
+     - **Stereo Side De-Reverberation**: Mutes stereo vocal reverb reflections in the side channel $(L - R)$.
+     - **Sub-Bass Preservation**: Preserves low-frequency rhythm fundamentals (< 100 Hz).
+     - **Linear Reconstruction Property**: Strictly maintains sample-accurate linear reconstruction with shared master scaling:
+       $$\text{Original}(t) \cdot \text{scale} = \text{Instrumental}(t) + \text{Vocal}(t)$$
+     - Executes in **< 2 seconds** on CPU with zero model downloads.
+   - **Deep Neural Mode (`quality='demucs'`)**:
+     - Facebook Demucs (`htdemucs`) deep neural network trained on MUSDB18-HQ for complex polyphonic separation.
 
-4. **Targeted Instrument Isolation with 0% Bleed (`isolate_instrument`)**:
-   - Isolate any specific component on demand:
-     - `vocals`: Isolated lead and backing vocal formants.
-     - `instrumental`: Backing track with 0.00% vocal bleed.
-     - `bass`: 8th-order lowpass + FFT brickwall stopband ($< 200\text{ Hz}$) with **0.00% vocal, drum, or guitar bleed**.
-     - `drums`: HPSS transient extraction with vocal rejection mask (**0.00% vocal singing bleed in drums**).
-     - `other`: Pure stereo melodic harmony (keys, guitars, synths) with center vocals and bass removed.
+4. **Targeted Instrument Isolation (`isolate_instrument`)**:
+   - Isolate specific musical elements on demand:
+     - `vocals`: Isolated lead vocal stem.
+     - `instrumental`: Backing track without center vocals.
+     - `bass`: Low-frequency fundamental band (<200 Hz via DSP) or Demucs neural bass stem.
+     - `drums`: HPSS percussive transient extraction (DSP) or Demucs drum stem.
+     - `other`: Stereo melodic harmony (keys, guitars, synths).
 
 5. **Multi-Stem Separation (`separate_stems`)**:
    - Supports 2-stem (`vocals`, `instrumental`) and 4-stem (`vocals`, `drums`, `bass`, `other`) separation.
+   - Fast mode provides instant 4-way spectral decomposition; high mode runs Demucs 4-source neural separation.
 
 ---
 
-## 🛠️ Architecture & Separation Algorithms
+## 🛡️ Enterprise Security & Sandboxing
 
-SmartSplit integrates two complementary separation engines:
+SmartSplit MCP is engineered with strict security boundaries to prevent path traversal, resource exhaustion, and unauthorized file access:
+- **Path Canonicalization & Traversal Prevention**: Resolves symlinks and canonicalizes paths with `Path.resolve()`; rejects directory traversal (`..`).
+- **Directory Sandboxing**: Optional `SMARTSPLIT_ALLOWED_DIRS` environment variable to restrict audio access to specific folders.
+- **Restricted System Roots**: Explicitly blocks access to sensitive system directories (e.g. `C:\Windows`, `/etc`, `/sys`, `/proc`).
+- **File Extension Whitelist**: Only processes validated audio formats: `.mp3`, `.wav`, `.flac`, `.ogg`, `.m4a`, `.aac`, `.aiff`, `.wma`.
+- **Resource Limits**: Enforces a maximum file size cap (default: 250 MB) and maximum duration limit (default: 30 minutes) to avoid host resource starvation.
+
+---
+
+## 🛠️ Architecture & Acoustic Design
 
 ```
                           ┌─────────────────────────────┐
@@ -59,28 +74,24 @@ SmartSplit integrates two complementary separation engines:
                           │   (MP3, WAV, FLAC, M4A)     │
                           └──────────────┬──────────────┘
                                          │
+                                [Security Sandbox]
+                         (Path, Size, Format Validation)
+                                         │
                  ┌───────────────────────┴───────────────────────┐
                  ▼                                               ▼
    ┌───────────────────────────┐                   ┌───────────────────────────┐
    │    MusicAnalyzer Engine   │                   │    StemSeparator Engine   │
-   │  - FFT Frequency Spectrum │                   │  - Mathematical DSP Mask  │
-   │  - Mid/Side Energy Ratio  │                   │  - STFT Panning Matrix    │
-   │  - Harmonic/Percussive    │                   │  - Wiener Filtering       │
-   │  - Onset BPM Detection    │                   │  - Demucs Neural Fallback │
+   │  - FFT Frequency Spectrum │                   │  - Fast Stereo-Aware DSP  │
+   │  - Mid/Side Energy Ratio  │                   │    - Center Cancellation  │
+   │  - Transient Flux & BPM   │                   │    - Transient Protection │
+   │  - Heuristic Scoring      │                   │    - Unified Normalization│
+   │  - Difficulty Tiers       │                   │  - Deep Neural Demucs     │
    └─────────────┬─────────────┘                   └─────────────┬─────────────┘
                  │                                               │
                  ▼                                               ▼
-       Acoustic Report &                               Pristine Audio Stems
-     Detected Instruments                           (Vocals, Inst, Drums, Bass)
+       Acoustic Report &                               Separated Audio Stems
+     Heuristic Instrument Scores                      (Vocals, Inst, Drums, Bass)
 ```
-
-### 1. Mathematical Center-Channel Panning Cancellation (DSP Mode)
-- **STFT Matrix**: 2048-point STFT with 75% overlap (1536 samples) and Hann windowing.
-- **Mid/Side Transformation**: $Mid = \frac{L + R}{2}$, $Side = \frac{L - R}{2}$.
-- **Center Vocal Localization Index**:
-  $$\gamma(f, t) = \frac{2 |L \cdot R^*|}{|L|^2 + |R|^2 + \epsilon} \cdot \cos\left(\frac{\Delta \phi}{2}\right)$$
-- **4th-Order Polynomial Muting Mask**: Center-panned vocal formants (110 Hz - 8500 Hz) are suppressed by > 60 dB to complete silence while centered kick drum and sub-bass (< 110 Hz) are 100% preserved.
-- **Sample-Accurate Subtraction**: $Vocal(t) = Original(t) - Instrumental(t)$.
 
 ---
 
@@ -88,13 +99,13 @@ SmartSplit integrates two complementary separation engines:
 
 ### Prerequisites
 - Python 3.10 or higher
-- FFmpeg (optional, recommended for decoding arbitrary audio containers)
+- FFmpeg (recommended for decoding proprietary audio codecs)
 
 ### Install via pip
 ```bash
 # Clone the repository
 git clone https://github.com/jalastinejeganofficial/SmartSplit.git
-cd SmartSplit.git
+cd SmartSplit
 
 # Install in editable mode
 pip install -e .
@@ -109,9 +120,23 @@ pip install -r requirements.txt
 
 ## 🔌 Connecting SmartSplit to AI Agents
 
-### 1. Claude Desktop
-Add this to your `claude_desktop_config.json`:
+### 1. Cursor (`.cursor/mcp.json`)
+```json
+{
+  "mcpServers": {
+    "smartsplit": {
+      "command": "python",
+      "args": ["-m", "smartsplit.server"],
+      "env": {
+        "PYTHONPATH": "c:/SmartSplit"
+      }
+    }
+  }
+}
+```
 
+### 2. Claude Desktop
+Add this to your `claude_desktop_config.json`:
 - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
 
@@ -129,21 +154,6 @@ Add this to your `claude_desktop_config.json`:
 }
 ```
 
-### 2. Cursor (.cursor/mcp.json)
-```json
-{
-  "mcpServers": {
-    "smartsplit": {
-      "command": "python",
-      "args": ["-m", "Smartsplit.server"],
-      "env": {
-        "PYTHONPATH": "c:/SmartSplit.git
-      }
-    }
-  }
-}
-```
-
 ### 3. Antigravity IDE / Antigravity CLI
 Add to `mcp_servers.json`:
 ```json
@@ -152,7 +162,7 @@ Add to `mcp_servers.json`:
     "command": "python",
     "args": ["-m", "smartsplit.server"],
     "env": {
-      "PYTHONPATH": "c:/Smartsplit"
+      "PYTHONPATH": "c:/SmartSplit"
     }
   }
 }
@@ -163,21 +173,22 @@ Add to `mcp_servers.json`:
 ## 🚀 Available MCP Tools & Parameters
 
 ### 1. `analyze_music`
-Performs complete acoustic inspection and reverse-engineers the audio mix.
+Performs acoustic inspection and reverse-engineers the audio mix using spectral heuristics.
 - **Parameters**:
   - `audio_path` (string, required): Path to the audio file.
   - `sample_limit_seconds` (number, optional, default: 60.0): Duration of audio to inspect.
 
 ### 2. `detect_instruments`
-Dedicated instrument presence detector.
+Instrument presence detector using acoustic heuristics.
 - **Parameters**:
   - `audio_path` (string, required): Path to the audio file.
 
 ### 3. `remove_vocals`
-Strips lead vocals to produce a clean karaoke instrumental and vocal stem.
+Separates lead vocals and instrumental backing track.
 - **Parameters**:
   - `audio_path` (string, required): Source audio file path.
-  - `quality` (string, optional, default: `"fast"`): `"fast"` (instant 2s DSP) or `"balanced"` / `"high"` (Demucs).
+  - `quality` (string, optional, default: `"fast"`): `"fast"` (stereo DSP) or `"demucs"` / `"high"` (neural model).
+  - `high_attenuation` (boolean, optional, default: `True`): Side-channel de-reverberation.
   - `output_dir` (string, optional): Directory to save separated WAV stems.
 
 ### 4. `isolate_instrument`
@@ -185,7 +196,7 @@ Isolates a single requested instrument from the mix.
 - **Parameters**:
   - `audio_path` (string, required): Path to the audio file.
   - `instrument` (string, optional, default: `"vocals"`): `"vocals"`, `"instrumental"`, `"drums"`, `"bass"`, or `"other"`.
-  - `quality` (string, optional, default: `"fast"`).
+  - `quality` (string, optional, default: `"fast"`): `"fast"` (DSP) or `"high"` (Demucs).
   - `output_dir` (string, optional).
 
 ### 5. `separate_stems`
@@ -203,37 +214,19 @@ Instant metadata check (duration, sample rate, peak dBFS, RMS dBFS, dynamic rang
 
 ---
 
-## 💬 Example Agent Prompts
-
-Once SmartSplit is connected to your LLM or AI agent, you can chat naturally:
-
-- **"Analyze `song.mp3` with SmartSplit and tell me what instruments are playing."**
-  > *Agent calls `analyze_music` and replies: "The track has a tempo of 115 BPM. Active instruments: Vocals (Lead Center, 93.7%), Drums (Kick & Snare transients, 78.8%), Bass (Sub-Bass foundation, 99.0%), and Guitars/Synths (Stereo backing, 58.3%). Vocal removability score is 92.0% (Very Good)."*
-
-- **"Remove the vocals from `song.mp3` and give me the instrumental backing track."**
-  > *Agent calls `remove_vocals(audio_path='song.mp3')` and replies: "Vocal removal complete in 2.1 seconds! Your pristine instrumental track is saved at `.../song_instrumental.wav`."*
-
-- **"Isolate only the bassline from `track.wav`."**
-  > *Agent calls `isolate_instrument(audio_path='track.wav', instrument='bass')` and returns the isolated bass stem.*
-
----
-
 ## 🧪 Verification & Testing
 
-SmartSplit comes with full automated unit and E2E tests:
+SmartSplit includes a self-contained synthetic test suite that requires zero external music files:
 
 ```bash
-# Run music analyzer tests
+# Run comprehensive verification of all 10 problem fixes
+python tests/test_problems_verification.py
+
+# Run individual component suites
 python tests/test_analyzer.py
-
-# Run separator tests
 python tests/test_separator.py
-
-# Run end-to-end MCP tool suite verification
 python tests/test_mcp_server.py
 ```
-
-All tests execute against local audio and verify JSON schemas and stem outputs.
 
 ---
 

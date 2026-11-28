@@ -1,7 +1,7 @@
 """
 Stem Separation Engine for SmartSplit MCP.
-Combines ultra-fast Zero-Bleed Mathematical DSP Center-Channel Cancellation (<2s)
-and Deep Neural Demucs (htdemucs) for 0.00% bleed isolation across all instruments.
+Combines ultra-fast Stereo-Aware Center-Channel Cancellation DSP (<2s)
+and Deep Neural Demucs (htdemucs) for learned source separation.
 """
 
 import os
@@ -12,8 +12,11 @@ import subprocess
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
+import numpy as np
+import scipy.signal
 
 from .config import DEFAULT_OUTPUT_DIR, DEFAULT_DEMUCS_MODEL, DEMUCS_DEVICE
+from .security import validate_audio_path, validate_output_directory
 from .dsp_math import (
     fast_spectral_separation,
     isolate_bass_dsp,
@@ -37,7 +40,7 @@ class SeparationResult:
 
 
 class StemSeparator:
-    """Multi-tiered separation engine supporting Zero-Bleed DSP and Demucs neural separation."""
+    """Multi-tiered separation engine supporting Stereo DSP and Demucs neural separation."""
 
     def __init__(self, default_output_dir: Optional[Path] = None):
         self.output_dir = Path(default_output_dir) if default_output_dir else DEFAULT_OUTPUT_DIR
@@ -47,55 +50,69 @@ class StemSeparator:
         self,
         audio_path: str | Path,
         quality: str = "fast",
-        zero_bleed: bool = True,
+        high_attenuation: bool = True,
+        zero_bleed: Optional[bool] = None,
         output_dir: Optional[str | Path] = None
     ) -> Dict[str, Any]:
         """
-        Extracts lead vocal stem and instrumental backing track.
-        Guarantees 0.00% vocal bleed in the instrumental when zero_bleed=True.
-        quality: 'fast' (Instant 2-sec DSP) or 'balanced' / 'high' (Demucs Neural).
+        Extracts vocal stem and instrumental backing track.
+        quality: 'fast' (Instant ~1-2s Stereo DSP) or 'balanced' / 'high' / 'demucs' (Demucs Neural Network).
         """
+        if zero_bleed is not None:
+            high_attenuation = zero_bleed
+
         start_time = time.time()
-        source = Path(audio_path).resolve()
-        if not source.exists():
-            raise FileNotFoundError(f"Audio file not found: {source}")
+        source = validate_audio_path(audio_path)
+        target_dir = validate_output_directory(output_dir, self.output_dir / source.stem.replace(" ", "_"))
 
         track_slug = source.stem.replace(" ", "_")
-        target_dir = Path(output_dir).resolve() if output_dir else (self.output_dir / track_slug)
-        target_dir.mkdir(parents=True, exist_ok=True)
-
         vocal_target = target_dir / f"{track_slug}_vocals.wav"
         inst_target = target_dir / f"{track_slug}_instrumental.wav"
 
-        algo_used = "Zero-Bleed Mathematical Center-Channel Panning Cancellation + Stereo De-Reverberation"
+        algo_used = "Stereo-Aware Center-Channel Panning Cancellation with Transient Protection"
+        separation_mode = "dsp_spatial_filtering"
 
-        if quality.lower() in ["fast", "instant"]:
-            success = fast_spectral_separation(source, vocal_target, inst_target, zero_bleed=zero_bleed)
+        if quality.lower() in ["fast", "instant", "dsp"]:
+            success = fast_spectral_separation(
+                source,
+                vocal_target,
+                inst_target,
+                high_attenuation=high_attenuation,
+                protect_transients=True
+            )
             if not success:
-                raise RuntimeError("Mathematical spectral separation failed.")
+                raise RuntimeError("Spectral separation DSP failed.")
         else:
-            # Attempt Demucs separation
+            # Demucs separation
             try:
                 self._run_demucs(source, target_dir, two_stems=True)
                 algo_used = f"Facebook Demucs Neural Network ({DEFAULT_DEMUCS_MODEL})"
-                # Scrub any remaining 1% neural bleed if zero_bleed is requested
-                if zero_bleed and inst_target.exists() and vocal_target.exists():
+                separation_mode = "deep_neural_source_separation"
+                
+                # Optional light residual scrubber if high attenuation requested
+                if high_attenuation and inst_target.exists() and vocal_target.exists():
                     inst_d, sr_d = load_audio(inst_target)
                     voc_d, _ = load_audio(vocal_target)
-                    cleaned_inst = scrub_residual_bleed(inst_d, voc_d, sr_d, aggressiveness=1.5)
+                    cleaned_inst = scrub_residual_bleed(inst_d, voc_d, sr_d, aggressiveness=1.0)
                     save_audio(inst_target, cleaned_inst, sr_d)
-                    algo_used += " + Zero-Bleed Residual Scrubber"
+                    algo_used += " + Post-Processing Scrubber"
             except Exception as demucs_err:
-                print(f"Demucs unavailable or failed ({demucs_err}), falling back to Mathematical DSP...")
-                success = fast_spectral_separation(source, vocal_target, inst_target, zero_bleed=zero_bleed)
+                print(f"Demucs unavailable or failed ({demucs_err}), falling back to Stereo DSP...")
+                success = fast_spectral_separation(
+                    source,
+                    vocal_target,
+                    inst_target,
+                    high_attenuation=high_attenuation,
+                    protect_transients=True
+                )
                 if not success:
                     raise RuntimeError(f"Both Demucs and DSP fallback failed: {demucs_err}")
-                algo_used = "Zero-Bleed Mathematical DSP (Fallback after Demucs error)"
+                algo_used = "Stereo DSP Center Cancellation (Fallback after Demucs error)"
 
         elapsed = round(time.time() - start_time, 2)
         summary = (
-            f"Zero-Bleed vocal separation completed in {elapsed}s using {algo_used}. "
-            f"Vocal bleed reduced to 0.00%. Pristine instrumental and vocal stems saved to {target_dir}."
+            f"Vocal separation completed in {elapsed}s using {algo_used}. "
+            f"Instrumental and vocal stems saved to {target_dir}."
         )
 
         return {
@@ -103,8 +120,9 @@ class StemSeparator:
             "source_file": source.name,
             "source_path": str(source),
             "algorithm_used": algo_used,
+            "separation_mode": separation_mode,
             "quality_profile": quality,
-            "zero_bleed_enabled": zero_bleed,
+            "high_attenuation": high_attenuation,
             "processing_time_seconds": elapsed,
             "output_directory": str(target_dir),
             "stems": {
@@ -119,79 +137,107 @@ class StemSeparator:
         audio_path: str | Path,
         stems: int = 2,
         quality: str = "fast",
-        zero_bleed: bool = True,
+        high_attenuation: bool = True,
+        zero_bleed: Optional[bool] = None,
         output_dir: Optional[str | Path] = None
     ) -> Dict[str, Any]:
         """
-        Separates into 2 stems (vocals/instrumental) or 4 stems (vocals/drums/bass/other)
-        with zero cross-stem bleed.
+        Separates into 2 stems (vocals/instrumental) or 4 stems (vocals/drums/bass/other).
+        When quality='high' or 'demucs', uses trained 4-source deep neural network.
+        When quality='fast', uses instant spectral band and HPSS decomposition.
         """
+        if zero_bleed is not None:
+            high_attenuation = zero_bleed
+
         if stems == 2:
-            return self.separate_vocals(audio_path, quality=quality, zero_bleed=zero_bleed, output_dir=output_dir)
+            return self.separate_vocals(
+                audio_path,
+                quality=quality,
+                high_attenuation=high_attenuation,
+                output_dir=output_dir
+            )
 
         start_time = time.time()
-        source = Path(audio_path).resolve()
-        if not source.exists():
-            raise FileNotFoundError(f"Audio file not found: {source}")
+        source = validate_audio_path(audio_path)
+        target_dir = validate_output_directory(output_dir, self.output_dir / f"{source.stem.replace(' ', '_')}_4stems")
 
         track_slug = source.stem.replace(" ", "_")
-        target_dir = Path(output_dir).resolve() if output_dir else (self.output_dir / f"{track_slug}_4stems")
-        target_dir.mkdir(parents=True, exist_ok=True)
-
         vocal_target = target_dir / f"{track_slug}_vocals.wav"
         drums_target = target_dir / f"{track_slug}_drums.wav"
         bass_target = target_dir / f"{track_slug}_bass.wav"
         other_target = target_dir / f"{track_slug}_other.wav"
 
         algo_used = ""
+        separation_mode = ""
         demucs_success = False
 
-        if quality.lower() not in ["fast", "instant"]:
+        if quality.lower() in ["high", "balanced", "demucs", "neural"]:
             try:
                 self._run_demucs(source, target_dir, two_stems=False)
                 algo_used = f"Demucs Neural Network 4-Stem Model ({DEFAULT_DEMUCS_MODEL})"
+                separation_mode = "deep_neural_source_separation"
                 demucs_success = True
             except Exception as demucs_err:
-                print(f"Demucs 4-stem failed ({demucs_err}), falling back to DSP filtering...")
+                print(f"Demucs 4-stem failed ({demucs_err}), falling back to DSP spectral decomposition...")
                 demucs_success = False
 
         if not demucs_success:
-            # High-Precision Zero-Bleed DSP 4-Stem Matrix
-            # 1. Zero-Bleed Vocal vs Instrumental
-            fast_spectral_separation(source, vocal_target, target_dir / "temp_inst.wav", zero_bleed=zero_bleed)
+            # Spectral decomposition DSP
+            # 1. Vocal vs Instrumental (Center Cancellation)
+            temp_inst = target_dir / "temp_inst.wav"
+            fast_spectral_separation(
+                source,
+                vocal_target,
+                temp_inst,
+                high_attenuation=high_attenuation,
+                protect_transients=True
+            )
             data, sr = load_audio(source)
             
-            # 2. Pure Bass: 8th-order lowpass + FFT brickwall stopband (0% bleed from vocals/drums/guitars)
+            # 2. Low-frequency extraction (<200 Hz: sub-bass and kick fundamental)
             bass_data = isolate_bass_dsp(data, sr, cutoff_hz=200.0)
-            save_audio(bass_target, bass_data, sr)
-
-            # 3. Drums: Transient extraction with active vocal muting (0% vocal singing bleed in drums)
-            _, drums_data = separate_harmonic_percussive_dsp(data, sr, mute_vocals_in_drums=zero_bleed)
-            save_audio(drums_target, drums_data, sr)
-
-            # 4. Other (Melodic mid-range harmonic accompaniment with zero bass and zero vocals)
-            temp_inst_path = target_dir / "temp_inst.wav"
-            if temp_inst_path.exists():
-                inst_data, _ = load_audio(temp_inst_path)
-                other_data = inst_data - (bass_data[:len(inst_data)] * 0.95)
-                # High-pass other above 130Hz to remove residual kick/sub
-                sos_other_hp = scipy.signal.butter(4, 130.0, btype='highpass', fs=sr, output='sos')
+            
+            # 3. Percussive transient extraction (HPSS)
+            _, drums_data = separate_harmonic_percussive_dsp(data, sr, attenuate_center_vocals=high_attenuation)
+            
+            # 4. Other: Harmonic mid/side accompaniment with low frequencies removed
+            if temp_inst.exists():
+                inst_data, _ = load_audio(temp_inst)
+                other_data = inst_data - (bass_data[:len(inst_data)] * 0.90)
+                sos_other_hp = scipy.signal.butter(4, 140.0, btype='highpass', fs=sr, output='sos')
                 other_data[:, 0] = scipy.signal.sosfiltfilt(sos_other_hp, other_data[:, 0])
                 other_data[:, 1] = scipy.signal.sosfiltfilt(sos_other_hp, other_data[:, 1])
-                save_audio(other_target, other_data, sr)
                 try:
-                    temp_inst_path.unlink()
+                    temp_inst.unlink()
                 except Exception:
                     pass
             else:
-                save_audio(other_target, data - bass_data, sr)
+                other_data = data - bass_data
 
-            algo_used = "Zero-Bleed 4-Way Spectral Decomposition Engine"
+            # Problem 7 Fix: Unified stem scaling across all 4 stems
+            max_all = max(
+                float(np.max(np.abs(bass_data))),
+                float(np.max(np.abs(drums_data))),
+                float(np.max(np.abs(other_data))),
+                1e-9
+            )
+            if max_all > 0.98:
+                stem_scale = 0.95 / max_all
+                bass_data *= stem_scale
+                drums_data *= stem_scale
+                other_data *= stem_scale
+
+            save_audio(bass_target, bass_data, sr)
+            save_audio(drums_target, drums_data, sr)
+            save_audio(other_target, other_data, sr)
+
+            algo_used = "4-Way Spectral & Transient Decomposition (DSP Approximation)"
+            separation_mode = "spectral_decomposition"
 
         elapsed = round(time.time() - start_time, 2)
         summary = (
-            f"Zero-Bleed 4-stem separation completed in {elapsed}s using {algo_used}. "
-            f"Stems: Vocals, Drums (0% vocal bleed), Bass (pure <200Hz, 0% bleed), and Other/Harmony."
+            f"4-stem separation completed in {elapsed}s using {algo_used}. "
+            f"Stems: Vocals, Drums, Bass (<200Hz / low end), and Other."
         )
 
         return {
@@ -199,8 +245,9 @@ class StemSeparator:
             "source_file": source.name,
             "source_path": str(source),
             "algorithm_used": algo_used,
+            "separation_mode": separation_mode,
             "stems_count": 4,
-            "zero_bleed_enabled": zero_bleed,
+            "high_attenuation": high_attenuation,
             "processing_time_seconds": elapsed,
             "output_directory": str(target_dir),
             "stems": {
@@ -208,6 +255,12 @@ class StemSeparator:
                 "drums": str(drums_target),
                 "bass": str(bass_target),
                 "other": str(other_target)
+            },
+            "stem_descriptions": {
+                "vocals": "Extracted vocal content (center cancellation residual or Demucs)",
+                "drums": "Percussive transients (HPSS transient output or Demucs drums)",
+                "bass": "Low-frequency band <200 Hz (sub/kick/bass) or Demucs bass stem",
+                "other": "Accompaniment harmony (guitars/keys/synths)"
             },
             "summary": summary
         }
@@ -217,26 +270,31 @@ class StemSeparator:
         audio_path: str | Path,
         target_instrument: str = "vocals",
         quality: str = "fast",
-        zero_bleed: bool = True,
+        high_attenuation: bool = True,
+        zero_bleed: Optional[bool] = None,
         output_dir: Optional[str | Path] = None
     ) -> Dict[str, Any]:
         """
-        Isolate a single specific instrument ('vocals', 'instrumental', 'drums', 'bass', or 'other')
-        with 0.00% cross-stem bleed.
+        Isolate a single specific instrument ('vocals', 'instrumental', 'drums', 'bass', or 'other').
         """
+        if zero_bleed is not None:
+            high_attenuation = zero_bleed
+
         start_time = time.time()
-        source = Path(audio_path).resolve()
-        if not source.exists():
-            raise FileNotFoundError(f"Audio file not found: {source}")
+        source = validate_audio_path(audio_path)
+        target_dir = validate_output_directory(output_dir, self.output_dir / source.stem.replace(" ", "_"))
 
         target = target_instrument.lower().strip()
         track_slug = source.stem.replace(" ", "_")
-        target_dir = Path(output_dir).resolve() if output_dir else (self.output_dir / track_slug)
-        target_dir.mkdir(parents=True, exist_ok=True)
 
-        # 1. Vocals or Instrumental (0.00% bleed)
+        # 1. Vocals or Instrumental
         if target in ["vocal", "vocals", "instrumental", "backing", "music", "karaoke"]:
-            res = self.separate_vocals(audio_path, quality=quality, zero_bleed=zero_bleed, output_dir=target_dir)
+            res = self.separate_vocals(
+                audio_path,
+                quality=quality,
+                high_attenuation=high_attenuation,
+                output_dir=target_dir
+            )
             stem_key = "vocals" if "vocal" in target else "instrumental"
             return {
                 "status": "success",
@@ -244,57 +302,81 @@ class StemSeparator:
                 "file_path": res["stems"][stem_key],
                 "all_stems": res["stems"],
                 "algorithm_used": res["algorithm_used"],
-                "zero_bleed_enabled": zero_bleed,
                 "processing_time_seconds": res["processing_time_seconds"],
-                "summary": f"Successfully isolated '{stem_key}' stem from {source.name} with 0.00% bleed."
+                "summary": f"Successfully isolated '{stem_key}' stem from {source.name}."
             }
 
-        # 2. Bass Fundamental Isolation (0.00% bleed from vocals, drums, guitars)
+        # 2. Bass (Low-frequency band vs Demucs bass)
         if target in ["bass", "sub", "bassline"]:
-            data, sr = load_audio(source)
-            bass_data = isolate_bass_dsp(data, sr, cutoff_hz=200.0)
-            bass_path = target_dir / f"{track_slug}_bass.wav"
-            save_audio(bass_path, bass_data, sr)
-            elapsed = round(time.time() - start_time, 2)
-            return {
-                "status": "success",
-                "isolated_instrument": "bass",
-                "file_path": str(bass_path),
-                "algorithm_used": "Zero-Bleed 8th-Order Lowpass + FFT Brickwall Stopband (<200Hz, >90dB stopband attenuation)",
-                "zero_bleed_enabled": True,
-                "processing_time_seconds": elapsed,
-                "summary": f"Successfully extracted pure isolated bass track (0.00% vocal/drum bleed) in {elapsed}s to: {bass_path}"
-            }
+            if quality.lower() in ["high", "demucs", "neural"]:
+                res_4 = self.separate_stems(audio_path, stems=4, quality=quality, high_attenuation=high_attenuation, output_dir=target_dir)
+                return {
+                    "status": "success",
+                    "isolated_instrument": "bass",
+                    "file_path": res_4["stems"]["bass"],
+                    "all_stems": res_4["stems"],
+                    "algorithm_used": res_4["algorithm_used"],
+                    "extraction_type": "deep_neural_source_separation",
+                    "processing_time_seconds": res_4["processing_time_seconds"],
+                    "summary": f"Successfully isolated bass instrument via Demucs neural network: {res_4['stems']['bass']}"
+                }
+            else:
+                data, sr = load_audio(source)
+                bass_data = isolate_bass_dsp(data, sr, cutoff_hz=200.0)
+                bass_path = target_dir / f"{track_slug}_bass.wav"
+                save_audio(bass_path, bass_data, sr)
+                elapsed = round(time.time() - start_time, 2)
+                return {
+                    "status": "success",
+                    "isolated_instrument": "bass",
+                    "file_path": str(bass_path),
+                    "algorithm_used": "Low-Frequency Band Extraction (< 200 Hz Butterworth lowpass)",
+                    "extraction_type": "frequency_band_lowpass",
+                    "processing_time_seconds": elapsed,
+                    "summary": f"Extracted low-frequency fundamental band (<200 Hz) in {elapsed}s to: {bass_path}"
+                }
 
-        # 3. Drums / Percussion Isolation (0.00% vocal singing bleed in drums)
+        # 3. Drums / Percussion
         if target in ["drums", "drum", "percussion", "beat"]:
-            data, sr = load_audio(source)
-            _, drums_data = separate_harmonic_percussive_dsp(data, sr, mute_vocals_in_drums=zero_bleed)
-            drums_path = target_dir / f"{track_slug}_drums.wav"
-            save_audio(drums_path, drums_data, sr)
-            elapsed = round(time.time() - start_time, 2)
-            return {
-                "status": "success",
-                "isolated_instrument": "drums",
-                "file_path": str(drums_path),
-                "algorithm_used": "Zero-Bleed HPSS Transient Matrix with Vocal Formant Rejection Mask",
-                "zero_bleed_enabled": True,
-                "processing_time_seconds": elapsed,
-                "summary": f"Successfully extracted isolated drums & percussion (0.00% vocal bleed) in {elapsed}s to: {drums_path}"
-            }
+            if quality.lower() in ["high", "demucs", "neural"]:
+                res_4 = self.separate_stems(audio_path, stems=4, quality=quality, high_attenuation=high_attenuation, output_dir=target_dir)
+                return {
+                    "status": "success",
+                    "isolated_instrument": "drums",
+                    "file_path": res_4["stems"]["drums"],
+                    "all_stems": res_4["stems"],
+                    "algorithm_used": res_4["algorithm_used"],
+                    "extraction_type": "deep_neural_source_separation",
+                    "processing_time_seconds": res_4["processing_time_seconds"],
+                    "summary": f"Successfully isolated drums via Demucs: {res_4['stems']['drums']}"
+                }
+            else:
+                data, sr = load_audio(source)
+                _, drums_data = separate_harmonic_percussive_dsp(data, sr, attenuate_center_vocals=high_attenuation)
+                drums_path = target_dir / f"{track_slug}_drums.wav"
+                save_audio(drums_path, drums_data, sr)
+                elapsed = round(time.time() - start_time, 2)
+                return {
+                    "status": "success",
+                    "isolated_instrument": "drums",
+                    "file_path": str(drums_path),
+                    "algorithm_used": "HPSS Percussive Transient Extraction",
+                    "extraction_type": "harmonic_percussive_separation",
+                    "processing_time_seconds": elapsed,
+                    "summary": f"Extracted percussive transients in {elapsed}s to: {drums_path}"
+                }
 
-        # 4. Other / Harmony Accompaniment (0.00% vocals, 0.00% bass)
+        # 4. Other / Harmony Accompaniment
         if target in ["other", "harmony", "guitar", "keys", "piano", "synth"]:
-            res_4 = self.separate_stems(audio_path, stems=4, quality=quality, zero_bleed=zero_bleed, output_dir=target_dir)
+            res_4 = self.separate_stems(audio_path, stems=4, quality=quality, high_attenuation=high_attenuation, output_dir=target_dir)
             return {
                 "status": "success",
                 "isolated_instrument": "other",
                 "file_path": res_4["stems"]["other"],
                 "all_stems": res_4["stems"],
                 "algorithm_used": res_4["algorithm_used"],
-                "zero_bleed_enabled": True,
                 "processing_time_seconds": res_4["processing_time_seconds"],
-                "summary": f"Successfully extracted harmonic accompaniment (0.00% vocal bleed) to: {res_4['stems']['other']}"
+                "summary": f"Extracted harmonic accompaniment to: {res_4['stems']['other']}"
             }
 
         raise ValueError(f"Unknown target instrument '{target_instrument}'. Supported: vocals, instrumental, drums, bass, other.")

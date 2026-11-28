@@ -24,6 +24,8 @@ wheels/
 # Test outputs & caches
 tests/test_output/
 tests/mcp_test_output/
+tests/test_fixtures/
+tests/verification_output/
 *.wav
 *.mp3
 
